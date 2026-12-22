@@ -1,5 +1,5 @@
 // 紙本掃描：相機 → 即時框邊 → 穩住自動拍 → 檢查 → 送回家（送件在 store.js）。
-import { FIND, KEY, all, box, drop, get, newId, pump, put, tidy } from './store.js?v=3';
+import { FIND, KEY, all, box, drop, get, newId, pump, put, tidy } from './store.js?v=4';
 const $ = id => document.getElementById(id);
 const VENDOR = new URL('./vendor/scanic-ml-0.2.0/', import.meta.url).href;
 const N = 224, HOLD = 600, BLUR = .12;

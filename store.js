@@ -1,5 +1,5 @@
 // 手機裡的暫存櫃（IndexedDB）與送件。照片一拍就存，確認入庫後才刪。
-import { DOOR } from './door.js?v=3';
+import { DOOR } from './door.js?v=4';
 
 export const newId = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
 const sleep = ms => new Promise(r => setTimeout(r, ms));

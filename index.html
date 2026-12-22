@@ -3,7 +3,7 @@
 <head>
 <script>
 // 版本自我檢查：主畫面捷徑會留著舊的 index.html，這段要內嵌
-var APP_V = 3;
+var APP_V = 4;
 (function () {
   function check() {
     if (window.scanBusy) return; // 拍到一半不換版，照片還在記憶體裡
@@ -25,9 +25,9 @@ var APP_V = 3;
 <meta name="robots" content="noindex">
 <title>紙本掃描</title>
 <meta name="apple-mobile-web-app-title" content="紙本掃描">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=3">
-<link rel="icon" type="image/png" href="favicon.png?v=3">
-<link rel="stylesheet" href="app.css?v=3">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
+<link rel="icon" type="image/png" href="favicon.png?v=4">
+<link rel="stylesheet" href="app.css?v=4">
 </head>
 <body>
 
@@ -43,7 +43,7 @@ var APP_V = 3;
   </div>
   <p id="status" role="status"></p>
   <ul id="sent"></ul>
-  <footer><button id="version" aria-label="版本與裝置報告">v<span id="ver">3</span></button></footer>
+  <footer><button id="version" aria-label="版本與裝置報告">v<span id="ver">4</span></button></footer>
 </section>
 
 <section id="cam" class="screen">
@@ -87,7 +87,7 @@ var APP_V = 3;
   <footer class="acts"><button id="copy" class="primary">複製報告</button></footer>
 </section>
 
-<link rel="modulepreload" href="store.js?v=3">
-<script type="module" src="app.js?v=3"></script>
+<link rel="modulepreload" href="store.js?v=4">
+<script type="module" src="app.js?v=4"></script>
 </body>
 </html>

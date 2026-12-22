@@ -1,5 +1,5 @@
 // 手機裡的暫存櫃（IndexedDB）與送件。照片一拍就存，確認入庫後才刪。
-import { DOOR } from './door.js?v=2';
+import { DOOR } from './door.js?v=3';
 
 export const newId = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -23,10 +23,12 @@ export const drop = (s, k) => run(s, 'readwrite', o => o.delete(k));
 const pagesOf = async id => (await run('pages', 'readonly', o => o.index('doc').getAll(id))).sort((a, b) => a.n - b.n);
 
 // ───────── 配對碼：在網址 # 後面（不會送到 GitHub），留在網址上，加入主畫面才帶得走
-const inURL = new URLSearchParams(location.hash.slice(1)).get('k');
-let kept = null; try { if (inURL) localStorage.setItem('k', inURL); kept = localStorage.getItem('k'); } catch {}
-export const KEY = inURL || kept || '';
-if (KEY && !inURL) history.replaceState(null, '', location.pathname + location.search + '#k=' + KEY);
+// k 投件用、f 找文件的家中位址、r 找文件用的讀取碼
+const hash = new URLSearchParams(location.hash.slice(1)), mine = {};
+for (const n of ['k', 'f', 'r']) { let v = hash.get(n); try { if (v) localStorage.setItem(n, v); v ||= localStorage.getItem(n); } catch {} if (v) mine[n] = v; }
+export const KEY = mine.k || '';
+export const FIND = mine.r && /^[\w.-]+:\d+$/.test(mine.f || '') ? `http://${mine.f}/#r=${encodeURIComponent(mine.r)}` : '';
+if (Object.keys(mine).some(n => !hash.get(n))) history.replaceState(null, '', location.pathname + location.search + '#' + Object.entries(mine).map(e => e.join('=')).join('&'));
 
 // ───────── 上鎖：每頁一把新鑰匙，用家裡的公開鎖頭包住
 const MAGIC = new TextEncoder().encode('PS1\n');

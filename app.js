@@ -1,5 +1,5 @@
 // 紙本掃描：相機 → 即時框邊 → 穩住自動拍 → 檢查 → 送回家（送件在 store.js）。
-import { KEY, all, box, drop, get, newId, pump, put, tidy } from './store.js?v=2';
+import { FIND, KEY, all, box, drop, get, newId, pump, put, tidy } from './store.js?v=3';
 const $ = id => document.getElementById(id);
 const VENDOR = new URL('./vendor/scanic-ml-0.2.0/', import.meta.url).href;
 const N = 224, HOLD = 600, BLUR = .12;
@@ -337,7 +337,7 @@ async function rescue(d) { for (const p of d) if (p.blob) { const { blob, ...inf
 const LABEL = { send: '等待傳送', work: '家裡處理中', done: '已入庫', fail: '處理失敗，原圖已在家裡電腦' };
 async function outbox() {
   const list = await all('docs').catch(() => []), n = pages().length, wait = list.filter(d => d.state === 'send').length, work = list.filter(d => d.state === 'work').length;
-  $('resume').hidden = !n; $('resume').textContent = `檢查並送出（${n} 頁）`; $('start').textContent = n ? '繼續掃描' : '開始掃描'; $('start').className = n ? '' : 'primary'; $('unpaired').hidden = !!KEY;
+  $('resume').hidden = !n; $('resume').textContent = `檢查並送出（${n} 頁）`; $('start').textContent = n ? '繼續掃描' : '開始掃描'; $('start').className = n ? '' : 'primary'; $('unpaired').hidden = !!KEY; $('find').hidden = !FIND; if (FIND) $('find').href = FIND;
   $('status').textContent = { send: `傳送中 ${box.sent + 1}／${box.total} 頁，請不要關掉這一頁`, wait: '已傳回家，可以關掉了', retry: '連不到家裡電腦，會自動再試', key: '配對碼不對，請重新掃描配對 QR code', full: '家裡電腦的收件空間滿了' }[box.state] || '';
   if (box.state === 'retry' && !wait && work) $('status').textContent = '已傳回家，暫時查不到進度';
   $('status').className = box.state;

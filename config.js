@@ -1,1 +1,1 @@
-window.VAULT_ORIGIN = "https://cheats-exploring-ing-punk.trycloudflare.com";
+window.VAULT_ORIGIN = "https://amber-counsel-clarity-abstracts.trycloudflare.com";

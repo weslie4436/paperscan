@@ -1,4 +1,5 @@
-// 紙本掃描（試拍版）：相機 → 即時框邊 → 穩住自動拍 → 檢查。照片只在記憶體，不上傳。
+// 紙本掃描：相機 → 即時框邊 → 穩住自動拍 → 檢查 → 送回家（送件在 store.js）。
+import { KEY, all, box, drop, get, newId, pump, put, tidy } from './store.js?v=2';
 const $ = id => document.getElementById(id);
 const VENDOR = new URL('./vendor/scanic-ml-0.2.0/', import.meta.url).href;
 const N = 224, HOLD = 600, BLUR = .12;
@@ -135,13 +136,14 @@ function alike(A, B) {
 }
 
 // ───────── 狀態
-const docs = []; // [[page, …], …]；page = { blob, w, h, q, auto, edited, sharp, src, url }
+const docs = []; // 還沒送出的 [[page, …], …]；page = { id, w, h, q, auto, edited, sharp, src, url }，原圖在暫存櫃（存不進去才留在 blob）
 const stat = { fps: 0, ms: 0, stream: '', err: '' };
 let many = false, autoOn = true, stream = null, live = false, shooting = false, replacing = null, current = null, openDoc = false;
 const pages = () => docs.flat();
 function show(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
-  live = id === 'cam'; window.scanBusy = live || pages().length > 0;
+  live = id === 'cam'; window.scanBusy = live || id === 'edit' || pages().some(p => p.blob);
+  if (id === 'home') outbox();
   if (live) loop();
 }
 
@@ -246,12 +248,29 @@ async function shoot(auto) {
 async function add(c, q, info) {
   const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .93));
   if (!blob) throw new Error('存不下這張照片');
-  const p = { blob, w: c.width, h: c.height, q: q.map(a => ({ x: Math.min(1, Math.max(0, a.x)), y: Math.min(1, Math.max(0, a.y)) })), edited: false, ...info };
+  const p = { id: newId(), blob, w: c.width, h: c.height, q: q.map(a => ({ x: Math.min(1, Math.max(0, a.x)), y: Math.min(1, Math.max(0, a.y)) })), edited: false, ...info };
   thumb(p, c);
-  if (replacing) { const d = docs.find(d => d.includes(replacing)); URL.revokeObjectURL(replacing.url); d[d.indexOf(replacing)] = p; replacing = 'done'; }
-  else if (many && openDoc) docs.at(-1).push(p);
-  else { docs.push([p]); openDoc = many; }
-  badge(); return p;
+  let d;
+  if (replacing) { d = docs.find(d => d.includes(replacing)); d[d.indexOf(replacing)] = p; drop('pages', replacing.id).catch(() => {}); replacing = 'done'; }
+  else if (many && openDoc) { d = docs.at(-1); d.push(p); }
+  else { d = Object.assign([p], { id: newId(), t: Date.now() }); docs.push(d); openDoc = many; }
+  badge(); await save(d, await blob.arrayBuffer(), p); return p;
+}
+/** 存進手機暫存櫃。給 buf 是新拍的那頁；不給就只更新順序與四角 */
+async function save(d, buf, only) {
+  try {
+    for (const [n, p] of d.entries()) {
+      if (p.blob && p !== only) continue;
+      const old = p === only ? { buf } : await get('pages', p.id), { blob, ...info } = p;
+      await put('pages', { ...info, buf: old.buf, doc: d.id, t: d.t, n });
+    }
+    if (only) only.blob = null;
+  } catch (e) { stat.err = String(e); }
+}
+async function load() { // 上次沒送出的接回來
+  const g = {}; for (const { buf, ...p } of await all('pages')) (g[p.doc] ||= []).push(p);
+  for (const d of await all('docs')) delete g[d.id];
+  for (const [id, d] of Object.entries(g).sort((a, b) => a[1][0].t - b[1][0].t)) docs.push(Object.assign(d.sort((a, b) => a.n - b.n), { id, t: d[0].t }));
 }
 function thumb(p, c) {
   const f = Math.min(1, 1000 / Math.max(c.width, c.height)), s = canvas(Math.round(c.width * f), Math.round(c.height * f)); ctx(s).drawImage(c, 0, 0, s.width, s.height);
@@ -271,11 +290,12 @@ function toReview() {
     d.forEach((p, k) => { const b = document.createElement('button'), im = new Image(); im.src = p.url; im.alt = `第 ${i + 1} 份第 ${k + 1} 頁`; b.append(im); if (p.sharp !== null && p.sharp < BLUR) { b.className = 'blur'; const t = document.createElement('i'); t.textContent = '有點糊'; b.append(t); } b.onclick = () => openPage(p); g.append(b); });
     s.append(h, g); box.append(s);
   });
+  $('send').textContent = `送出 ${docs.length} 份`;
   if (!docs.length) { closeCamera(); show('home'); } else show('review');
 }
 let src = null, drag = -1, outURL = null;
-async function decode(blob) { const b = await createImageBitmap(blob), c = canvas(b.width, b.height); ctx(c).drawImage(b, 0, 0); b.close(); return c; }
-async function openPage(p) { current = p; show('edit'); tab(false); $('outBox').className = 'wait'; src = await decode(p.blob); render(); }
+async function decode(p) { const b = await createImageBitmap(p.blob || new Blob([(await get('pages', p.id)).buf], { type: 'image/jpeg' })), c = canvas(b.width, b.height); ctx(c).drawImage(b, 0, 0); b.close(); return c; }
+async function openPage(p) { current = p; show('edit'); tab(false); $('outBox').className = 'wait'; src = await decode(p); render(); }
 function render(limit = 1800) {
   $('outBox').classList.add('wait');
   return new Promise(done => setTimeout(() => { if (!src) return done(); warp(src, current.q, limit).toBlob(b => { if (outURL) URL.revokeObjectURL(outURL); current.out = b; $('out').onload = done; $('out').src = outURL = URL.createObjectURL(b); $('outBox').classList.remove('wait'); }, 'image/jpeg', .9); }, 30));
@@ -295,15 +315,45 @@ function paint() {
 let grab = null;
 crop.addEventListener('pointerdown', e => { if (!src) return; const { f, d, ox, oy } = fit(), b = crop.getBoundingClientRect(), t = { x: (e.clientX - b.left) * d, y: (e.clientY - b.top) * d }, p = px(current.q, src.width * f, src.height * f).map(a => dist({ x: a.x + ox, y: a.y + oy }, t)); const i = p.indexOf(Math.min(...p)); if (p[i] < 60 * d) { drag = i; grab = { x: e.clientX, y: e.clientY, c: { ...current.q[i] }, s: d / f }; crop.setPointerCapture(e.pointerId); } paint(); });
 crop.addEventListener('pointermove', e => { if (drag < 0) return; const c = (v) => Math.min(1, Math.max(0, v)); current.q[drag] = { x: c(grab.c.x + (e.clientX - grab.x) * grab.s / src.width), y: c(grab.c.y + (e.clientY - grab.y) * grab.s / src.height) }; current.edited = true; paint(); });
-for (const t of ['pointerup', 'pointercancel']) crop.addEventListener(t, () => { if (drag >= 0) { drag = -1; paint(); thumb(current, src); } });
+for (const t of ['pointerup', 'pointercancel']) crop.addEventListener(t, () => { if (drag >= 0) { drag = -1; paint(); thumb(current, src); save(docs.find(d => d.includes(current))); } });
 function leave() { if (src) src.width = src.height = 0; src = null; current = null; toReview(); }
+
+// ───────── 送出與進度
+async function send() {
+  if (!KEY) { alert('這支手機還沒配對。請用相機掃描家裡電腦上的配對 QR code，再回來送出；照片會留在手機裡。'); return; }
+  $('send').disabled = true;
+  try {
+    for (const d of [...docs]) {
+      if (d.some(p => p.blob)) await rescue(d);
+      await save(d); // 順序以送出當下為準
+      await put('docs', { id: d.id, t: d.t, pages: d.length, url: d[0].url, state: 'send' });
+      docs.splice(docs.indexOf(d), 1);
+    }
+    openDoc = false; badge(); closeCamera(); show('home'); pump();
+  } catch (e) { stat.err = String(e); alert('手機空間不足，這幾份還沒送出。請先清出一些空間再試。'); }
+  $('send').disabled = false;
+}
+async function rescue(d) { for (const p of d) if (p.blob) { const { blob, ...info } = p; await put('pages', { ...info, buf: await blob.arrayBuffer(), doc: d.id, t: d.t, n: d.indexOf(p) }); p.blob = null; } }
+const LABEL = { send: '等待傳送', work: '家裡處理中', done: '已入庫', fail: '處理失敗，原圖已在家裡電腦' };
+async function outbox() {
+  const list = await all('docs').catch(() => []), n = pages().length, wait = list.filter(d => d.state === 'send').length, work = list.filter(d => d.state === 'work').length;
+  $('resume').hidden = !n; $('resume').textContent = `檢查並送出（${n} 頁）`; $('start').textContent = n ? '繼續掃描' : '開始掃描'; $('start').className = n ? '' : 'primary'; $('unpaired').hidden = !!KEY;
+  $('status').textContent = { send: `傳送中 ${box.sent + 1}／${box.total} 頁，請不要關掉這一頁`, wait: '已傳回家，可以關掉了', retry: '連不到家裡電腦，會自動再試', key: '配對碼不對，請重新掃描配對 QR code', full: '家裡電腦的收件空間滿了' }[box.state] || '';
+  if (box.state === 'retry' && !wait && work) $('status').textContent = '已傳回家，暫時查不到進度';
+  $('status').className = box.state;
+  $('sent').replaceChildren(...list.sort((a, b) => b.t - a.t).map(d => {
+    const r = document.createElement('li'), im = new Image(), t = document.createElement('span'), s = document.createElement('b'), w = new Date(d.t); im.src = d.url; im.alt = '';
+    t.textContent = `${w.getMonth() + 1}/${w.getDate()} ${w.getHours()}:${String(w.getMinutes()).padStart(2, '0')}・${d.pages} 頁`; s.textContent = LABEL[d.state]; s.className = d.state; r.append(im, t, s); return r;
+  }));
+}
+box.onchange = () => { outbox(); if (box.state === 'idle') tidy().catch(() => {}); };
 
 // ───────── 報告（不含任何影像或文件內容）
 function reportText() {
   const p = pages(), ua = navigator.userAgent.match(/(iPhone|iPad|Android|Windows|Mac)[^)]*/)?.[0] || '';
-  return [`紙本掃描試拍 v${APP_V}`, `裝置：${ua}${navigator.standalone ? '（主畫面）' : ''}`, `相機畫面：${stat.stream || '沒用到'}`, `框邊速度：每秒 ${stat.fps.toFixed(1)} 次，一次 ${stat.ms.toFixed(0)} 毫秒`,
+  return [`紙本掃描 v${APP_V}`, `裝置：${ua}${navigator.standalone ? '（主畫面）' : ''}`, `相機畫面：${stat.stream || '沒用到'}`, `框邊速度：每秒 ${stat.fps.toFixed(1)} 次，一次 ${stat.ms.toFixed(0)} 毫秒`,
     `共 ${docs.length} 份 ${p.length} 頁：自動 ${p.filter(a => a.auto).length}、手動 ${p.filter(a => !a.auto).length}，改過邊框 ${p.filter(a => a.edited).length}`, '',
-    ...p.map((a, i) => `${i + 1}. ${a.src} ${a.w}×${a.h}${a.auto ? ' 自動' : ''} 清晰度 ${a.sharp === null ? '空白' : a.sharp.toFixed(2)}${a.edited ? ' 改過邊框' : ''}`), stat.err ? `\n錯誤：${stat.err}` : ''].join('\n').trim();
+    ...p.map((a, i) => `${i + 1}. ${a.src} ${a.w}×${a.h}${a.auto ? ' 自動' : ''} 清晰度 ${a.sharp === null ? '空白' : a.sharp.toFixed(2)}${a.edited ? ' 改過邊框' : ''}`), stat.err ? `\n錯誤：${stat.err}` : '', box.error ? `\n連線：${box.error}` : ''].join('\n').trim();
 }
 
 // ───────── 接線
@@ -324,18 +374,20 @@ $('nextDoc').onclick = () => { openDoc = false; lastPrint = null; tip('下一份
 $('toReview').onclick = () => { if (pages().length) toReview(); };
 $('camClose').onclick = () => { closeCamera(); replacing = null; pages().length ? toReview() : show('home'); };
 $('more').onclick = toCamera;
-$('clear').onclick = () => { if (confirm('刪除全部已拍的頁面？')) { docs.length = 0; openDoc = false; toReview(); } };
+$('clear').onclick = () => { if (confirm('刪除全部還沒送出的頁面？')) { for (const p of pages()) drop('pages', p.id).catch(() => {}); docs.length = 0; openDoc = false; toReview(); } };
 $('editBack').onclick = leave;
-$('del').onclick = () => { if (!confirm('刪除這一頁？')) return; const d = docs.find(d => d.includes(current)); d.splice(d.indexOf(current), 1); if (!d.length) { docs.splice(docs.indexOf(d), 1); openDoc = false; } leave(); };
+$('del').onclick = () => { if (!confirm('刪除這一頁？')) return; const d = docs.find(d => d.includes(current)); d.splice(d.indexOf(current), 1); drop('pages', current.id).catch(() => {}); if (!d.length) { docs.splice(docs.indexOf(d), 1); openDoc = false; } else save(d); leave(); };
 $('retake').onclick = () => { replacing = current; if (src) src.width = src.height = 0; src = null; current = null; toCamera(); };
 $('tabOut').onclick = () => { tab(false); render(); };
 $('tabCrop').onclick = () => tab(true);
 $('zoom').onclick = async () => { if (!$('cropBox').hidden) tab(false); const big = !$('outBox').classList.contains('big'); $('zoom').textContent = big ? '縮回去' : '放大看'; if (big) await render(3800); $('outBox').classList.toggle('big', big); };
 $('save').onclick = async () => { await render(3800); const f = new File([current.out], '掃描.jpg', { type: 'image/jpeg' }); if (navigator.canShare?.({ files: [f] })) navigator.share({ files: [f] }).catch(() => {}); else Object.assign(document.createElement('a'), { href: outURL, download: '掃描.jpg' }).click(); };
-$('report').onclick = () => { $('repText').textContent = reportText(); show('rep'); };
-$('repBack').onclick = toReview;
+$('version').onclick = () => { $('repText').textContent = reportText(); show('rep'); };
+$('repBack').onclick = () => show('home');
+$('send').onclick = send; $('resume').onclick = toReview;
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText(reportText()); $('copy').textContent = '已複製'; } catch { $('copy').textContent = '請長按上方文字複製'; } setTimeout(() => $('copy').textContent = '複製報告', 1800); };
 document.addEventListener('gesturestart', e => e.preventDefault());
 window.addEventListener('resize', () => { if (!$('cropBox').hidden) paint(); });
 badge(); loadModel().catch(() => {});
-window.scanTest = { docs, stat, reportText }; // 自動測試用
+window.scanTest = { docs, stat, reportText, box, all }; // 自動測試用
+load().catch(e => { stat.err = String(e); }).then(() => { outbox(); pump(); });

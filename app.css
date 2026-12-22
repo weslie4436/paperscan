@@ -11,11 +11,15 @@ button:active, .btn:active { filter: brightness(.88); }
 .icon { width: 48px; padding: 0; background: none; }
 h1, h2 { margin: 0; font-weight: 600; } h1 { font-size: 26px; } h2 { font-size: 17px; }
 
-#home .mid { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 0 28px; text-align: center; }
-#home img { border-radius: 20px; } #home p { margin: 0 0 8px; color: #aab3ba; max-width: 300px; }
-#home .mid > button, #home .btn { width: 100%; max-width: 320px; } #home input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-#home footer { text-align: center; color: #66717a; font-size: 13px; padding: 12px; }
-.err:empty { display: none; } #home .err { color: var(--warn); }
+#home { overflow: hidden; }
+#home .mid { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 44px 24px 20px; } #home h1 { margin-bottom: 14px; }
+#home .mid p { margin: 0; color: #aab3ba; max-width: 320px; text-align: center; } #home .mid > button, #home .btn { width: 100%; max-width: 340px; min-height: 54px; } #home input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+#home .err:empty, #status:empty { display: none; } #home .err { color: var(--warn); }
+#status { margin: 0 24px 6px; text-align: center; } #status.wait { color: var(--go); } #status.retry, #status.key, #status.full { color: var(--warn); }
+#sent { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; list-style: none; margin: 0 auto; padding: 0 24px; width: 100%; max-width: 480px; }
+#sent li { display: flex; align-items: center; gap: 14px; padding: 10px 0; border-top: 1px solid #23292e; font-size: 15px; } #sent img { width: 40px; height: 52px; object-fit: contain; background: #fff; border-radius: 4px; } #sent span { flex: 1; color: #c9d0d5; }
+#sent b { font-weight: 500; text-align: right; max-width: 46%; color: #aab3ba; } #sent .done { color: var(--go); } #sent .fail { color: var(--warn); }
+#home footer { text-align: center; } #version { background: none; color: #7c878f; font-size: 13px; min-height: 40px; }
 
 #cam header, .paper header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; }
 .seg { display: flex; background: #262c31; border-radius: 12px; padding: 3px; }

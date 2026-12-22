@@ -3,14 +3,14 @@
 <head>
 <script>
 // 版本自我檢查：主畫面捷徑會留著舊的 index.html，這段要內嵌
-var APP_V = 1;
+var APP_V = 2;
 (function () {
   function check() {
     if (window.scanBusy) return; // 拍到一半不換版，照片還在記憶體裡
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
       if (j.v > APP_V && !window.scanBusy && sessionStorage.getItem('jumped') !== String(j.v)) {
         sessionStorage.setItem('jumped', String(j.v));
-        location.replace(location.pathname + '?v=' + j.v);
+        location.replace(location.pathname + '?v=' + j.v + location.hash); // # 後面有配對碼
       }
     }).catch(function () {});
   }
@@ -25,22 +25,24 @@ var APP_V = 1;
 <meta name="robots" content="noindex">
 <title>紙本掃描</title>
 <meta name="apple-mobile-web-app-title" content="紙本掃描">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=1">
-<link rel="icon" type="image/png" href="favicon.png?v=1">
-<link rel="stylesheet" href="app.css?v=1">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
+<link rel="icon" type="image/png" href="favicon.png?v=2">
+<link rel="stylesheet" href="app.css?v=2">
 </head>
 <body>
 
 <section id="home" class="screen on">
   <div class="mid">
-    <img src="apple-touch-icon.png?v=1" width="84" height="84" alt="">
     <h1>紙本掃描</h1>
-    <p>試拍版。照片只留在這支手機，關掉頁面就清除。</p>
+    <p id="unpaired" hidden>這支手機還沒配對。可以先掃描，配對後再送出。</p>
+    <button id="resume" class="primary" hidden></button>
     <button id="start" class="primary">開始掃描</button>
     <label class="btn">改用手機相機拍<input id="native" type="file" accept="image/*" capture="environment"></label>
     <p id="homeErr" class="err" role="alert"></p>
   </div>
-  <footer>v<span id="ver">1</span></footer>
+  <p id="status" role="status"></p>
+  <ul id="sent"></ul>
+  <footer><button id="version" aria-label="版本與裝置報告">v<span id="ver">2</span></button></footer>
 </section>
 
 <section id="cam" class="screen">
@@ -67,7 +69,7 @@ var APP_V = 1;
 <section id="review" class="screen paper">
   <header><button id="more" class="text">續拍</button><h2 id="revTitle"></h2><button id="clear" class="text danger">全部刪除</button></header>
   <div id="docs"></div>
-  <footer class="acts"><button id="report" class="primary">看試拍報告</button></footer>
+  <footer class="acts"><button id="send" class="primary">送出</button></footer>
 </section>
 
 <section id="edit" class="screen paper">
@@ -79,11 +81,12 @@ var APP_V = 1;
 </section>
 
 <section id="rep" class="screen paper">
-  <header><button id="repBack" class="text">返回</button><h2>試拍報告</h2><span class="text"></span></header>
+  <header><button id="repBack" class="text">返回</button><h2>裝置報告</h2><span class="text"></span></header>
   <pre id="repText"></pre>
   <footer class="acts"><button id="copy" class="primary">複製報告</button></footer>
 </section>
 
-<script type="module" src="app.js?v=1"></script>
+<link rel="modulepreload" href="store.js?v=2">
+<script type="module" src="app.js?v=2"></script>
 </body>
 </html>
